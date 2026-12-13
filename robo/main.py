@@ -1,10 +1,9 @@
-"""Robo de Contas a Pagar da ContaFacil BPO
+"""Robo de Contas a Pagar da ContaFacil BPO - ponto de entrada.
 
 Uso:
     python main.py                      # menu interativo
     python main.py <comando>            # execucao nao supervisionada
     python main.py tudo --limpar-estado # apaga o estado antes de executar
-
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ import sys
 from typing import Callable
 
 from config import Config, ConfigError, carregar_config, descrever_config
-from modules import catalogo, lote
+from modules import catalogo, faturas, lote
 from modules.log import configurar_logs
 
 logger = logging.getLogger("main")
@@ -59,6 +58,18 @@ def cmd_catalogo(cfg: Config) -> bool:
     return len(produtos) > 0
 
 
+def cmd_faturas(cfg: Config) -> bool:
+    contagem = faturas.executar(
+        pasta_faturas=cfg.faturas_dir,
+        caminho_fornecedores=cfg.fornecedores_xlsx,
+        api_base_url=cfg.api_base_url,
+        timeout=cfg.timeout_segundos,
+        limite_alcada=cfg.limite_alcada,
+        caminho_saida=cfg.saida_dir / "relatorio_faturas.xlsx",
+    )
+    return contagem["faturas"] > 0
+
+
 def nao_implementado(nome: str) -> Acao:
     def acao(cfg: Config) -> bool:
         logger.warning("Comando '%s' ainda nao implementado", nome)
@@ -70,7 +81,7 @@ COMANDOS: dict[str, tuple[str, Acao]] = {
     "lote":     ("Processar lotes de pagamento", cmd_lote),
     "desktop":  ("Lancar pagamentos aprovados no ERP desktop", nao_implementado("desktop")),
     "catalogo": ("Raspar catalogo de precos", cmd_catalogo),
-    "faturas":  ("Ler PDFs e gerar relatorio Excel", nao_implementado("faturas")),
+    "faturas":  ("Ler PDFs e gerar relatorio Excel", cmd_faturas),
     "erp":      ("Lancar faturas na API do ERP", nao_implementado("erp")),
     "portal":   ("Extrair pendencias e aprovar faturas no portal", nao_implementado("portal")),
     "email":    ("Enviar resumo por e-mail", nao_implementado("email")),
@@ -172,3 +183,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+    
