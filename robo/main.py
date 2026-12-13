@@ -15,7 +15,7 @@ import sys
 from typing import Callable
 
 from config import Config, ConfigError, carregar_config, descrever_config
-from modules import catalogo, faturas, lote
+from modules import catalogo, erp, faturas, lote
 from modules.log import configurar_logs
 
 logger = logging.getLogger("main")
@@ -70,7 +70,21 @@ def cmd_faturas(cfg: Config) -> bool:
     return contagem["faturas"] > 0
 
 
+def cmd_erp(cfg: Config) -> bool:
+    contagem = erp.executar(
+        caminho_relatorio=cfg.saida_dir / "relatorio_faturas.xlsx",
+        api_base_url=cfg.api_base_url,
+        token=cfg.erp_token,
+        timeout=cfg.timeout_segundos,
+        max_retries=cfg.max_retries,
+        caminho_estado=cfg.estado_dir / "estado.json",
+        caminho_saida=cfg.saida_dir / "lancamentos_erp.csv",
+    )
+    return bool(contagem) and contagem.get(erp.FALHA, 0) == 0
+
+
 def nao_implementado(nome: str) -> Acao:
+    """Comando provisorio, substituido quando o modulo for criado."""
     def acao(cfg: Config) -> bool:
         logger.warning("Comando '%s' ainda nao implementado", nome)
         return False
@@ -82,7 +96,7 @@ COMANDOS: dict[str, tuple[str, Acao]] = {
     "desktop":  ("Lancar pagamentos aprovados no ERP desktop", nao_implementado("desktop")),
     "catalogo": ("Raspar catalogo de precos", cmd_catalogo),
     "faturas":  ("Ler PDFs e gerar relatorio Excel", cmd_faturas),
-    "erp":      ("Lancar faturas na API do ERP", nao_implementado("erp")),
+    "erp":      ("Lancar faturas na API do ERP", cmd_erp),
     "portal":   ("Extrair pendencias e aprovar faturas no portal", nao_implementado("portal")),
     "email":    ("Enviar resumo por e-mail", nao_implementado("email")),
     "tudo":     ("Executar tudo (lote, catalogo, faturas, erp, portal, email)",
@@ -183,4 +197,5 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
     
