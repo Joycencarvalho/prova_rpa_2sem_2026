@@ -1,5 +1,5 @@
-"""Processamento dos lotes de pagamento (aulas 02 e 04)."""
-
+"""Processamento dos lotes de pagamento (aulas 02 e 04).
+"""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+# Status possiveis de um pagamento
 APROVADO = "APROVADO"
 AUDITORIA = "AUDITORIA"
 REJEITADO_CADASTRO = "REJEITADO_CADASTRO"
@@ -59,7 +60,7 @@ def validar_cnpj(texto: str | None) -> bool:
     digitos = somente_digitos_cnpj(texto)
     if digitos is None or len(digitos) != 14:
         return False
-    if digitos == digitos[0] * 14: 
+    if digitos == digitos[0] * 14:  # 00000000000000, 11111111111111...
         return False
     dv1 = _calcular_dv(digitos[:12], PESOS_DV1)
     dv2 = _calcular_dv(digitos[:12] + str(dv1), PESOS_DV2)
@@ -67,11 +68,11 @@ def validar_cnpj(texto: str | None) -> bool:
 
 
 def formatar_cnpj(digitos: str) -> str:
-        return f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+    """'11222333000181' -> '11.222.333/0001-81'."""
+    return f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
 
 
 def normalizar_data(texto: str | None) -> str | None:
-    
     if texto is None:
         return None
     limpo = texto.strip()
@@ -107,7 +108,6 @@ def decidir_status(
     if categoria == CATEGORIA_MARKETING and valor > limite_marketing:
         return AUDITORIA
     return APROVADO
-
 
 def carregar_categorias(caminho_fornecedores: Path) -> dict[str, str]:
     
@@ -157,6 +157,7 @@ def processar_linha(
     limite_alcada: float,
     limite_marketing: float,
 ) -> dict[str, str]:
+    """Normaliza uma linha do lote e decide o seu status."""
     id_pagamento = linha.get("id_pagamento", "").strip()
     cnpj_original = linha.get("cnpj_fornecedor", "").strip()
     valor = normalizar_valor(linha.get("valor"))
@@ -201,7 +202,8 @@ def processar_lote(
     limite_alcada: float,
     limite_marketing: float,
 ) -> list[dict[str, str]]:
-   
+    """Processa as linhas de um lote. ERRO_CRITICO interrompe o lote (break)
+    e as linhas seguintes recebem NAO_PROCESSADO."""
     resultado: list[dict[str, str]] = []
     indice_parada: int | None = None
 
@@ -224,6 +226,7 @@ def processar_lote(
 
 
 def gravar_resultado(registros: list[dict[str, str]], caminho_saida: Path) -> None:
+    """Grava lote_resultado.csv (UTF-8, separador ',', com cabecalho)."""
     caminho_saida.parent.mkdir(parents=True, exist_ok=True)
     with open(caminho_saida, "w", encoding="utf-8", newline="") as arquivo:
         escritor = csv.DictWriter(arquivo, fieldnames=COLUNAS_SAIDA)
@@ -243,12 +246,13 @@ def executar(
     arquivos = sorted(Path(pasta_lotes).glob("lote_*.csv"))
     if not arquivos:
         logger.error("Nenhum arquivo lote_*.csv encontrado em %s", pasta_lotes)
+        return []  # nao sobrescreve o resultado anterior com um arquivo vazio
 
     todos: list[dict[str, str]] = []
     for caminho in arquivos:
         linhas = ler_lote(caminho)
         if linhas is None:
-            continue  
+            continue  # erro ja registrado; segue para o proximo lote
         todos.extend(processar_lote(caminho.stem, linhas, categorias,
                                     limite_alcada, limite_marketing))
 
@@ -261,20 +265,3 @@ def contar_por_status(registros: list[dict[str, str]]) -> dict[str, int]:
     for registro in registros:
         contagem[registro["status"]] = contagem.get(registro["status"], 0) + 1
     return contagem
-
-
-if __name__ == "__main__":
-    # Execucao provisoria para teste, enquanto config/ e main.py nao existem.
-    # Rode de dentro de robo/:  python -m modules.lote
-    logging.basicConfig(level=logging.INFO,
-                        format="%(asctime)s | %(levelname)s | %(threadName)s | %(message)s")
-    raiz_robo = Path(__file__).resolve().parents[1]
-    raiz_repo = raiz_robo.parent
-    regs = executar(
-        pasta_lotes=raiz_repo / "dados" / "lotes",
-        caminho_fornecedores=raiz_repo / "dados" / "fornecedores.xlsx",
-        caminho_saida=raiz_robo / "saida" / "lote_resultado.csv",
-        limite_alcada=10000.00,
-        limite_marketing=5000.00,
-    )
-    print(contar_por_status(regs))
