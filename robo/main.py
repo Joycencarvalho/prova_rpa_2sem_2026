@@ -1,4 +1,4 @@
-"""Robo de Contas a Pagar da ContaFacil BPO 
+"""Robo de Contas a Pagar da ContaFacil BPO
 
 Uso:
     python main.py                      # menu interativo
@@ -16,7 +16,7 @@ import sys
 from typing import Callable
 
 from config import Config, ConfigError, carregar_config, descrever_config
-from modules import lote
+from modules import catalogo, lote
 from modules.log import configurar_logs
 
 logger = logging.getLogger("main")
@@ -47,6 +47,18 @@ def cmd_lote(cfg: Config) -> bool:
     return len(registros) > 0
 
 
+def cmd_catalogo(cfg: Config) -> bool:
+    produtos = catalogo.executar(
+        url_catalogo=cfg.catalogo_url,
+        user_agent=cfg.user_agent,
+        timeout=cfg.timeout_segundos,
+        caminho_saida=cfg.saida_dir / "catalogo.csv",
+    )
+    promocoes = sum(1 for p in produtos if p["em_promocao"] == "sim")
+    logger.info("Catalogo concluido: %d produtos (%d em promocao)", len(produtos), promocoes)
+    return len(produtos) > 0
+
+
 def nao_implementado(nome: str) -> Acao:
     def acao(cfg: Config) -> bool:
         logger.warning("Comando '%s' ainda nao implementado", nome)
@@ -57,7 +69,7 @@ COMANDOS: dict[str, tuple[str, Acao]] = {
     "config":   ("Mostrar configuracao", cmd_config),
     "lote":     ("Processar lotes de pagamento", cmd_lote),
     "desktop":  ("Lancar pagamentos aprovados no ERP desktop", nao_implementado("desktop")),
-    "catalogo": ("Raspar catalogo de precos", nao_implementado("catalogo")),
+    "catalogo": ("Raspar catalogo de precos", cmd_catalogo),
     "faturas":  ("Ler PDFs e gerar relatorio Excel", nao_implementado("faturas")),
     "erp":      ("Lancar faturas na API do ERP", nao_implementado("erp")),
     "portal":   ("Extrair pendencias e aprovar faturas no portal", nao_implementado("portal")),
