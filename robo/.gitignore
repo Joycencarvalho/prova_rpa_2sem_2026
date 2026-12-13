@@ -4,3 +4,4 @@ estado/
 __pycache__/
 *.log
 saida/logs/
+.pytest_cache/
