@@ -14,8 +14,8 @@ import shutil
 import sys
 from typing import Callable
 
-from config import Config, ConfigError, carregar_config, descrever_config
-from modules import catalogo, erp, faturas, lote
+from config import Config, ConfigError, carregar_config, descrever_config, faltando
+from modules import catalogo, erp, faturas, lote, portal
 from modules.log import configurar_logs
 
 logger = logging.getLogger("main")
@@ -83,6 +83,28 @@ def cmd_erp(cfg: Config) -> bool:
     return bool(contagem) and contagem.get(erp.FALHA, 0) == 0
 
 
+def cmd_portal(cfg: Config) -> bool:
+    ausentes = faltando(cfg, "portal_usuario", "portal_senha", "ra")
+    if ausentes:
+        logger.error("Configuracao incompleta para o portal: %s", ", ".join(ausentes))
+        return False
+    contagem = portal.executar(
+        cfg=portal.ConfigPortal(
+            url_login=cfg.portal_url,
+            usuario=cfg.portal_usuario,
+            senha=cfg.portal_senha,
+            ra=cfg.ra,
+            limite_alcada=cfg.limite_alcada,
+            navegador=cfg.navegador,
+            headless=cfg.headless,
+            timeout=max(cfg.timeout_segundos, 15.0),
+        ),
+        caminho_estado=cfg.estado_dir / "estado.json",
+        pasta_saida=cfg.saida_dir,
+    )
+    return bool(contagem) and contagem.get(portal.FALHA, 0) == 0
+
+
 def nao_implementado(nome: str) -> Acao:
     """Comando provisorio, substituido quando o modulo for criado."""
     def acao(cfg: Config) -> bool:
@@ -97,7 +119,7 @@ COMANDOS: dict[str, tuple[str, Acao]] = {
     "catalogo": ("Raspar catalogo de precos", cmd_catalogo),
     "faturas":  ("Ler PDFs e gerar relatorio Excel", cmd_faturas),
     "erp":      ("Lancar faturas na API do ERP", cmd_erp),
-    "portal":   ("Extrair pendencias e aprovar faturas no portal", nao_implementado("portal")),
+    "portal":   ("Extrair pendencias e aprovar faturas no portal", cmd_portal),
     "email":    ("Enviar resumo por e-mail", nao_implementado("email")),
     "tudo":     ("Executar tudo (lote, catalogo, faturas, erp, portal, email)",
                  lambda cfg: executar_tudo(cfg)),

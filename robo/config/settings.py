@@ -9,8 +9,8 @@ import os
 
 from dotenv import load_dotenv
 
-RAIZ_ROBO = Path(__file__).resolve().parents[1]   
-RAIZ_REPO = RAIZ_ROBO.parent                      
+RAIZ_ROBO = Path(__file__).resolve().parents[1]   # .../robo
+RAIZ_REPO = RAIZ_ROBO.parent                      # raiz do fork
 
 CAMPOS_SECRETOS = {"portal_senha", "erp_token", "smtp_senha"}
 
@@ -91,6 +91,8 @@ class Config:
     portal_url: str
     portal_usuario: str
     portal_senha: str
+    navegador: str
+    headless: bool
 
     # Catalogo e APIs
     catalogo_url: str
@@ -148,6 +150,8 @@ def carregar_config(arquivo_env: Path | None = None) -> Config:
         portal_url=ler_str("PORTAL_URL", "http://localhost:8000/portal/login.html"),
         portal_usuario=ler_str("PORTAL_USUARIO"),
         portal_senha=ler_str("PORTAL_SENHA"),
+        navegador=ler_str("NAVEGADOR", "chrome").lower(),
+        headless=ler_bool("HEADLESS", False),
 
         catalogo_url=ler_str("CATALOGO_URL", "http://localhost:8000/catalogo/"),
         api_base_url=ler_str("API_BASE_URL", "http://localhost:8000").rstrip("/"),
@@ -167,7 +171,7 @@ def carregar_config(arquivo_env: Path | None = None) -> Config:
     )
 
 
-def faltando(config: Config, *campos: str) -> list[str]:   
+def faltando(config: Config, *campos: str) -> list[str]:
     return [campo.upper() for campo in campos if not getattr(config, campo)]
 
 
@@ -178,6 +182,7 @@ def mascarar(nome_campo: str, valor: object) -> object:
 
 
 def descrever_config(config: Config) -> list[str]:
+    """Linhas 'NOME = valor (tipo)' com segredos mascarados (comando 'config')."""
     linhas = []
     for campo in fields(config):
         valor = getattr(config, campo.name)
