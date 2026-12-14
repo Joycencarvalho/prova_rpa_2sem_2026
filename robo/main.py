@@ -15,7 +15,7 @@ import sys
 from typing import Callable
 
 from config import Config, ConfigError, carregar_config, descrever_config, faltando
-from modules import catalogo, erp, faturas, lote, portal
+from modules import catalogo, envio_email, erp, faturas, lote, portal
 from modules.log import configurar_logs
 
 logger = logging.getLogger("main")
@@ -105,6 +105,22 @@ def cmd_portal(cfg: Config) -> bool:
     return bool(contagem) and contagem.get(portal.FALHA, 0) == 0
 
 
+def cmd_email(cfg: Config) -> bool:
+    return envio_email.executar(
+        cfg=envio_email.ConfigSmtp(
+            host=cfg.smtp_host,
+            porta=cfg.smtp_porta,
+            usar_tls=cfg.smtp_usar_tls,
+            usuario=cfg.smtp_usuario,
+            senha=cfg.smtp_senha,
+            remetente=cfg.email_remetente,
+            destinatario=cfg.email_destinatario,
+            timeout=cfg.timeout_segundos,
+        ),
+        pasta_saida=cfg.saida_dir,
+    )
+
+
 def nao_implementado(nome: str) -> Acao:
     """Comando provisorio, substituido quando o modulo for criado."""
     def acao(cfg: Config) -> bool:
@@ -120,7 +136,7 @@ COMANDOS: dict[str, tuple[str, Acao]] = {
     "faturas":  ("Ler PDFs e gerar relatorio Excel", cmd_faturas),
     "erp":      ("Lancar faturas na API do ERP", cmd_erp),
     "portal":   ("Extrair pendencias e aprovar faturas no portal", cmd_portal),
-    "email":    ("Enviar resumo por e-mail", nao_implementado("email")),
+    "email":    ("Enviar resumo por e-mail", cmd_email),
     "tudo":     ("Executar tudo (lote, catalogo, faturas, erp, portal, email)",
                  lambda cfg: executar_tudo(cfg)),
 }
@@ -220,4 +236,3 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 
-    
