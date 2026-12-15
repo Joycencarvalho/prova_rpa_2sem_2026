@@ -121,6 +121,18 @@ def cmd_email(cfg: Config) -> bool:
     )
 
 
+def cmd_desktop(cfg: Config) -> bool:
+    
+    from modules import desktop
+
+    resultado = desktop.executar(
+        caminho_lote=cfg.saida_dir / "lote_resultado.csv",
+        pasta_evidencias=cfg.saida_dir / "evidencias",
+        caminho_estado=cfg.estado_dir / "estado.json",
+    )
+    return bool(resultado) and resultado["falhas"] == 0
+
+
 def nao_implementado(nome: str) -> Acao:
     """Comando provisorio, substituido quando o modulo for criado."""
     def acao(cfg: Config) -> bool:
@@ -131,7 +143,7 @@ def nao_implementado(nome: str) -> Acao:
 COMANDOS: dict[str, tuple[str, Acao]] = {
     "config":   ("Mostrar configuracao", cmd_config),
     "lote":     ("Processar lotes de pagamento", cmd_lote),
-    "desktop":  ("Lancar pagamentos aprovados no ERP desktop", nao_implementado("desktop")),
+    "desktop":  ("Lancar pagamentos aprovados no ERP desktop", cmd_desktop),
     "catalogo": ("Raspar catalogo de precos", cmd_catalogo),
     "faturas":  ("Ler PDFs e gerar relatorio Excel", cmd_faturas),
     "erp":      ("Lancar faturas na API do ERP", cmd_erp),
@@ -235,4 +247,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
+    
